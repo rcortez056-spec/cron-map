@@ -1,0 +1,12 @@
+# Example crontab for a small web shop. The "runs=" notes say how long each job takes.
+MAILTO=ops@example.com
+
+0 2 * * *       /usr/local/bin/backup.sh --full          # runs=45m name=nightly-backup
+0 2 * * *       /usr/local/bin/rotate-logs.sh            # runs=5m
+15 2 * * *      /usr/local/bin/db-vacuum.sh              # runs=30m
+*/15 * * * *    /usr/local/bin/sync-inventory.sh         # runs=2m
+0 * * * *       /usr/local/bin/refresh-cache.sh          # runs=3m
+30 6 * * 1-5    python3 /opt/shop/send_reports.py        # runs=20m name=weekday-reports
+0 3 * * 0       /usr/local/bin/weekly-cleanup.sh         # runs=1h
+0 4 15 * *      /usr/local/bin/monthly-invoices.sh       # runs=90m
+@reboot         /usr/local/bin/warm-cache.sh
