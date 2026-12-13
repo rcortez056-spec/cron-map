@@ -57,7 +57,9 @@ START TOGETHER (same minute)
 ...
 ```
 
-Open `examples/report.html` for the interactive map.
+Live demo of the interactive map: https://cron-map-examples.vercel.app
+
+The same file is in the repo at `examples/report.html`.
 
 ## In CI
 
