@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cron-map: crontab.txt</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --fg:#16181d; --muted:#6a7080; --line:#dfe2e8; --chip:#eef0f4;
+  --accent:#2563eb; --h0:#e8ebf1; --h1:#93c5fd; --h2:#f59e0b; --h3:#dc2626; --ok:#16a34a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1115; --panel:#171a21; --fg:#e8eaf0; --muted:#8b93a5; --line:#262b36; --chip:#1f2430;
+    --accent:#60a5fa; --h0:#1f2430; --h1:#2f5f9e; --h2:#d98a0b; --h3:#ef4444; --ok:#34d399; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1115; --panel:#171a21; --fg:#e8eaf0; --muted:#8b93a5; --line:#262b36; --chip:#1f2430;
+  --accent:#60a5fa; --h0:#1f2430; --h1:#2f5f9e; --h2:#d98a0b; --h3:#ef4444; --ok:#34d399; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:20px}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px;font-weight:650}
+.sub{color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-size:13px;display:inline-flex;gap:6px}
+.chip b{font-variant-numeric:tabular-nums}
+.chip.bad{border-color:var(--h3);color:var(--h3)}
+.chip.good{border-color:var(--ok);color:var(--ok)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
+.card h2{font-size:14px;margin:0 0 10px}
+.mapscroll{overflow-x:auto}
+.map{min-width:640px;display:grid;grid-template-columns:78px repeat(96,minmax(5px,1fr));gap:1px;align-items:center}
+.hl{font-size:11px;color:var(--muted);grid-column:span 12;padding-bottom:4px}
+.dl{font-size:12px;color:var(--muted);padding-right:6px;white-space:nowrap}
+.cell{height:24px;border:0;padding:0;border-radius:2px;cursor:pointer;background:var(--h0)}
+.cell.l1{background:var(--h1)} .cell.l2{background:var(--h2)} .cell.l3{background:var(--h3)}
+.cell.sel{outline:2px solid var(--fg);outline-offset:0}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.job{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:8px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.job:first-of-type{border-top:0}
+@media (max-width:520px){.job{grid-template-columns:minmax(0,1fr)}}
+.jname{font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.jdesc{color:var(--muted);font-size:12px}
+.nudge{display:flex;align-items:center;gap:8px;min-width:0}
+.nudge input[type=range]{flex:1;min-width:0}
+.nudge output{font-size:12px;min-width:56px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+label.on{display:flex;gap:8px;align-items:flex-start;cursor:pointer;min-width:0}
+button.small{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:6px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}
+.empty{color:var(--muted)}
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+ul.plain li:first-child{border-top:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+footer{color:var(--muted);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Cron week map</h1>
+  <div class="sub" id="labels"></div>
+  <div class="chips" id="chips"></div>
+  <div class="card">
+    <h2>The week, in 15-minute slots</h2>
+    <div class="mapscroll"><div class="map" id="map"></div></div>
+    <div class="key">
+      <span><i style="background:var(--h0)"></i>nothing running</span>
+      <span><i style="background:var(--h1)"></i>one job</span>
+      <span><i style="background:var(--h2)"></i>two at once</span>
+      <span><i style="background:var(--h3)"></i>three or more</span>
+      <span>Click a slot to see what runs in it.</span>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>Jobs <span class="empty">(untick one to hide it, drag a slider to try a different start minute)</span></h2>
+      <div id="jobs"></div>
+    </div>
+    <div>
+      <div class="card"><h2>Selected slot</h2><div id="detail" class="empty">Click a slot on the map.</div></div>
+      <div class="card"><h2>Suggested staggering</h2><div id="plan" class="empty"></div></div>
+    </div>
+  </div>
+  <footer>Clock times are the server's local time. A job with no runs= note counts as running for one minute.
+  Generated by cron-map.</footer>
+</div>
+<script type="application/json" id="data">{"dayLabels": ["Mon 12/14", "Tue 12/15", "Wed 12/16", "Thu 12/17", "Fri 12/18", "Sat 12/19", "Sun 12/20"], "days": 7, "jobs": [{"desc": "daily at 02:00", "dur": 45, "known": true, "line": 4, "name": "nightly-backup", "starts": [120, 1560, 3000, 4440, 5880, 7320, 8760]}, {"desc": "daily at 02:00", "dur": 5, "known": true, "line": 5, "name": "rotate-logs.sh", "starts": [120, 1560, 3000, 4440, 5880, 7320, 8760]}, {"desc": "daily at 02:15", "dur": 30, "known": true, "line": 6, "name": "db-vacuum.sh", "starts": [135, 1575, 3015, 4455, 5895, 7335, 8775]}, {"desc": "every 15 minutes", "dur": 2, "known": true, "line": 7, "name": "sync-inventory.sh", "starts": [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345, 360, 375, 390, 405, 420, 435, 450, 465, 480, 495, 510, 525, 540, 555, 570, 585, 600, 615, 630, 645, 660, 675, 690, 705, 720, 735, 750, 765, 780, 795, 810, 825, 840, 855, 870, 885, 900, 915, 930, 945, 960, 975, 990, 1005, 1020, 1035, 1050, 1065, 1080, 1095, 1110, 1125, 1140, 1155, 1170, 1185, 1200, 1215, 1230, 1245, 1260, 1275, 1290, 1305, 1320, 1335, 1350, 1365, 1380, 1395, 1410, 1425, 1440, 1455, 1470, 1485, 1500, 1515, 1530, 1545, 1560, 1575, 1590, 1605, 1620, 1635, 1650, 1665, 1680, 1695, 1710, 1725, 1740, 1755, 1770, 1785, 1800, 1815, 1830, 1845, 1860, 1875, 1890, 1905, 1920, 1935, 1950, 1965, 1980, 1995, 2010, 2025, 2040, 2055, 2070, 2085, 2100, 2115, 2130, 2145, 2160, 2175, 2190, 2205, 2220, 2235, 2250, 2265, 2280, 2295, 2310, 2325, 2340, 2355, 2370, 2385, 2400, 2415, 2430, 2445, 2460, 2475, 2490, 2505, 2520, 2535, 2550, 2565, 2580, 2595, 2610, 2625, 2640, 2655, 2670, 2685, 2700, 2715, 2730, 2745, 2760, 2775, 2790, 2805, 2820, 2835, 2850, 2865, 2880, 2895, 2910, 2925, 2940, 2955, 2970, 2985, 3000, 3015, 3030, 3045, 3060, 3075, 3090, 3105, 3120, 3135, 3150, 3165, 3180, 3195, 3210, 3225, 3240, 3255, 3270, 3285, 3300, 3315, 3330, 3345, 3360, 3375, 3390, 3405, 3420, 3435, 3450, 3465, 3480, 3495, 3510, 3525, 3540, 3555, 3570, 3585, 3600, 3615, 3630, 3645, 3660, 3675, 3690, 3705, 3720, 3735, 3750, 3765, 3780, 3795, 3810, 3825, 3840, 3855, 3870, 3885, 3900, 3915, 3930, 3945, 3960, 3975, 3990, 4005, 4020, 4035, 4050, 4065, 4080, 4095, 4110, 4125, 4140, 4155, 4170, 4185, 4200, 4215, 4230, 4245, 4260, 4275, 4290, 4305, 4320, 4335, 4350, 4365, 4380, 4395, 4410, 4425, 4440, 4455, 4470, 4485, 4500, 4515, 4530, 4545, 4560, 4575, 4590, 4605, 4620, 4635, 4650, 4665, 4680, 4695, 4710, 4725, 4740, 4755, 4770, 4785, 4800, 4815, 4830, 4845, 4860, 4875, 4890, 4905, 4920, 4935, 4950, 4965, 4980, 4995, 5010, 5025, 5040, 5055, 5070, 5085, 5100, 5115, 5130, 5145, 5160, 5175, 5190, 5205, 5220, 5235, 5250, 5265, 5280, 5295, 5310, 5325, 5340, 5355, 5370, 5385, 5400, 5415, 5430, 5445, 5460, 5475, 5490, 5505, 5520, 5535, 5550, 5565, 5580, 5595, 5610, 5625, 5640, 5655, 5670, 5685, 5700, 5715, 5730, 5745, 5760, 5775, 5790, 5805, 5820, 5835, 5850, 5865, 5880, 5895, 5910, 5925, 5940, 5955, 5970, 5985, 6000, 6015, 6030, 6045, 6060, 6075, 6090, 6105, 6120, 6135, 6150, 6165, 6180, 6195, 6210, 6225, 6240, 6255, 6270, 6285, 6300, 6315, 6330, 6345, 6360, 6375, 6390, 6405, 6420, 6435, 6450, 6465, 6480, 6495, 6510, 6525, 6540, 6555, 6570, 6585, 6600, 6615, 6630, 6645, 6660, 6675, 6690, 6705, 6720, 6735, 6750, 6765, 6780, 6795, 6810, 6825, 6840, 6855, 6870, 6885, 6900, 6915, 6930, 6945, 6960, 6975, 6990, 7005, 7020, 7035, 7050, 7065, 7080, 7095, 7110, 7125, 7140, 7155, 7170, 7185, 7200, 7215, 7230, 7245, 7260, 7275, 7290, 7305, 7320, 7335, 7350, 7365, 7380, 7395, 7410, 7425, 7440, 7455, 7470, 7485, 7500, 7515, 7530, 7545, 7560, 7575, 7590, 7605, 7620, 7635, 7650, 7665, 7680, 7695, 7710, 7725, 7740, 7755, 7770, 7785, 7800, 7815, 7830, 7845, 7860, 7875, 7890, 7905, 7920, 7935, 7950, 7965, 7980, 7995, 8010, 8025, 8040, 8055, 8070, 8085, 8100, 8115, 8130, 8145, 8160, 8175, 8190, 8205, 8220, 8235, 8250, 8265, 8280, 8295, 8310, 8325, 8340, 8355, 8370, 8385, 8400, 8415, 8430, 8445, 8460, 8475, 8490, 8505, 8520, 8535, 8550, 8565, 8580, 8595, 8610, 8625, 8640, 8655, 8670, 8685, 8700, 8715, 8730, 8745, 8760, 8775, 8790, 8805, 8820, 8835, 8850, 8865, 8880, 8895, 8910, 8925, 8940, 8955, 8970, 8985, 9000, 9015, 9030, 9045, 9060, 9075, 9090, 9105, 9120, 9135, 9150, 9165, 9180, 9195, 9210, 9225, 9240, 9255, 9270, 9285, 9300, 9315, 9330, 9345, 9360, 9375, 9390, 9405, 9420, 9435, 9450, 9465, 9480, 9495, 9510, 9525, 9540, 9555, 9570, 9585, 9600, 9615, 9630, 9645, 9660, 9675, 9690, 9705, 9720, 9735, 9750, 9765, 9780, 9795, 9810, 9825, 9840, 9855, 9870, 9885, 9900, 9915, 9930, 9945, 9960, 9975, 9990, 10005, 10020, 10035, 10050, 10065]}, {"desc": "hourly at :00", "dur": 3, "known": true, "line": 8, "name": "refresh-cache.sh", "starts": [0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 1200, 1260, 1320, 1380, 1440, 1500, 1560, 1620, 1680, 1740, 1800, 1860, 1920, 1980, 2040, 2100, 2160, 2220, 2280, 2340, 2400, 2460, 2520, 2580, 2640, 2700, 2760, 2820, 2880, 2940, 3000, 3060, 3120, 3180, 3240, 3300, 3360, 3420, 3480, 3540, 3600, 3660, 3720, 3780, 3840, 3900, 3960, 4020, 4080, 4140, 4200, 4260, 4320, 4380, 4440, 4500, 4560, 4620, 4680, 4740, 4800, 4860, 4920, 4980, 5040, 5100, 5160, 5220, 5280, 5340, 5400, 5460, 5520, 5580, 5640, 5700, 5760, 5820, 5880, 5940, 6000, 6060, 6120, 6180, 6240, 6300, 6360, 6420, 6480, 6540, 6600, 6660, 6720, 6780, 6840, 6900, 6960, 7020, 7080, 7140, 7200, 7260, 7320, 7380, 7440, 7500, 7560, 7620, 7680, 7740, 7800, 7860, 7920, 7980, 8040, 8100, 8160, 8220, 8280, 8340, 8400, 8460, 8520, 8580, 8640, 8700, 8760, 8820, 8880, 8940, 9000, 9060, 9120, 9180, 9240, 9300, 9360, 9420, 9480, 9540, 9600, 9660, 9720, 9780, 9840, 9900, 9960, 10020]}, {"desc": "weekdays at 06:30", "dur": 20, "known": true, "line": 9, "name": "weekday-reports", "starts": [390, 1830, 3270, 4710, 6150]}, {"desc": "Sundays at 03:00", "dur": 60, "known": true, "line": 10, "name": "weekly-cleanup.sh", "starts": [8820]}, {"desc": "0 4 15 * *", "dur": 90, "known": true, "line": 11, "name": "monthly-invoices.sh", "starts": [1680]}], "label": "crontab.txt", "plan": {"changes": [{"from_minute": 0, "job": 0, "line": 4, "new_spec": "1 2 * * *", "old_spec": "0 2 * * *", "to_minute": 1}, {"from_minute": 0, "job": 1, "line": 5, "new_spec": "2 2 * * *", "old_spec": "0 2 * * *", "to_minute": 2}, {"from_minute": 15, "job": 2, "line": 6, "new_spec": "16 2 * * *", "old_spec": "15 2 * * *", "to_minute": 16}, {"from_minute": 0, "job": 4, "line": 8, "new_spec": "3 * * * *", "old_spec": "0 * * * *", "to_minute": 3}, {"from_minute": 30, "job": 5, "line": 9, "new_spec": "31 6 * * 1-5", "old_spec": "30 6 * * 1-5", "to_minute": 31}, {"from_minute": 0, "job": 6, "line": 10, "new_spec": "1 3 * * 0", "old_spec": "0 3 * * 0", "to_minute": 1}, {"from_minute": 0, "job": 7, "line": 11, "new_spec": "1 4 15 * *", "old_spec": "0 4 15 * *", "to_minute": 1}], "unresolved": []}, "start": "2026-12-14"}</script>
+<script>
+(function(){
+  var data = JSON.parse(document.getElementById('data').textContent);
+  var DAYS = data.days, TOTAL = DAYS * 1440, B = 15, NB = TOTAL / B;
+  var jobs = data.jobs;
+  var on = jobs.map(function(){ return true; });
+  var nudge = jobs.map(function(){ return 0; });
+  var selected = -1, vals = [];
+
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function hhmm(m){
+    var d = Math.floor(m / 1440), w = m % 1440;
+    var h = Math.floor(w / 60), mi = w % 60;
+    return data.dayLabels[d] + ' ' + (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi;
+  }
+
+  function compute(){
+    var diff = new Int32Array(TOTAL + 1);
+    jobs.forEach(function(j, i){
+      if (!on[i]) return;
+      j.starts.forEach(function(s){
+        var a = s + nudge[i], b = a + j.dur;
+        if (b <= 0 || a >= TOTAL) return;
+        diff[Math.max(a, 0)] += 1;
+        diff[Math.min(b, TOTAL)] -= 1;
+      });
+    });
+    vals = new Array(NB);
+    var level = 0, peak = 0, peakAt = -1;
+    for (var k = 0; k < NB; k++) vals[k] = 0;
+    for (var m = 0; m < TOTAL; m++){
+      level += diff[m];
+      var b = Math.floor(m / B);
+      if (level > vals[b]) vals[b] = level;
+      if (level > peak){ peak = level; peakAt = m; }
+    }
+    return {peak: peak, peakAt: peakAt};
+  }
+
+  function drawChips(info){
+    var chips = document.getElementById('chips');
+    chips.textContent = '';
+    function chip(label, n, cls){
+      var c = el('span', 'chip' + (cls ? ' ' + cls : ''));
+      c.appendChild(el('b', '', String(n)));
+      c.appendChild(document.createTextNode(label));
+      chips.appendChild(c);
+    }
+    var crowded = vals.filter(function(v){ return v >= 2; }).length;
+    chip(' jobs shown', on.filter(Boolean).length);
+    chip(' crowded slots (2+ at once)', crowded, crowded ? 'bad' : 'good');
+    chip(info.peak ? ' at once at the busiest moment (' + hhmm(info.peakAt) + ')' : ' at once', info.peak);
+  }
+
+  function level(v){ return v >= 3 ? 'l3' : v === 2 ? 'l2' : v === 1 ? 'l1' : ''; }
+
+  function drawMap(){
+    var map = document.getElementById('map');
+    map.textContent = '';
+    map.appendChild(el('div'));
+    for (var h = 0; h < 8; h++) map.appendChild(el('div', 'hl', (h * 3 < 10 ? '0' : '') + (h * 3) + ':00'));
+    for (var d = 0; d < DAYS; d++){
+      map.appendChild(el('div', 'dl', data.dayLabels[d]));
+      for (var s = 0; s < 96; s++){
+        var idx = d * 96 + s;
+        var cell = el('button', 'cell ' + level(vals[idx]) + (idx === selected ? ' sel' : ''));
+        cell.type = 'button';
+        cell.setAttribute('aria-label', hhmm(idx * B) + ', ' + vals[idx] + ' running');
+        cell.title = hhmm(idx * B) + ' (' + vals[idx] + ')';
+        (function(i){ cell.addEventListener('click', function(){ selected = i; drawMap(); drawDetail(); }); })(idx);
+        map.appendChild(cell);
+      }
+    }
+  }
+
+  function drawDetail(){
+    var box = document.getElementById('detail');
+    box.textContent = '';
+    if (selected < 0){ box.className = 'empty'; box.textContent = 'Click a slot on the map.'; return; }
+    box.className = '';
+    var lo = selected * B, hi = lo + B;
+    box.appendChild(el('div', '', hhmm(lo) + ' to ' + hhmm(hi - 1)));
+    var ul = el('ul', 'plain'), any = false;
+    jobs.forEach(function(j, i){
+      if (!on[i]) return;
+      j.starts.forEach(function(s){
+        var a = s + nudge[i], b = a + j.dur;
+        if (b > lo && a < hi){
+          any = true;
+          ul.appendChild(el('li', '', j.name + '  starts ' + hhmm(a) + (j.known ? ', runs ' + j.dur + 'm' : '')));
+        }
+      });
+    });
+    if (any) box.appendChild(ul);
+    else box.appendChild(el('div', 'empty', 'Nothing runs in this slot.'));
+  }
+
+  function drawJobs(){
+    var box = document.getElementById('jobs');
+    box.textContent = '';
+    jobs.forEach(function(j, i){
+      var row = el('div', 'job');
+      var left = el('label', 'on');
+      var cb = el('input'); cb.type = 'checkbox'; cb.checked = on[i];
+      cb.addEventListener('change', function(){ on[i] = cb.checked; refresh(false); });
+      left.appendChild(cb);
+      var t = el('div');
+      t.appendChild(el('div', 'jname', j.name));
+      t.appendChild(el('div', 'jdesc', j.desc + (j.known ? '  ·  runs ' + j.dur + 'm' : '  ·  runtime not given') + '  ·  line ' + j.line));
+      left.appendChild(t);
+      row.appendChild(left);
+      var nd = el('div', 'nudge');
+      var rg = el('input'); rg.type = 'range'; rg.min = -60; rg.max = 60; rg.step = 1; rg.value = nudge[i];
+      rg.setAttribute('aria-label', 'Shift ' + j.name + ' by minutes');
+      var out = el('output', '', label(nudge[i]));
+      rg.addEventListener('input', function(){ nudge[i] = parseInt(rg.value, 10); out.textContent = label(nudge[i]); refresh(true); });
+      var rs = el('button', 'small', 'reset');
+      rs.type = 'button';
+      rs.addEventListener('click', function(){ nudge[i] = 0; refresh(false); });
+      nd.appendChild(rg); nd.appendChild(out); nd.appendChild(rs);
+      row.appendChild(nd);
+      box.appendChild(row);
+    });
+  }
+  function label(n){ return n === 0 ? 'as is' : (n > 0 ? '+' : '') + n + ' min'; }
+
+  function drawPlan(){
+    var box = document.getElementById('plan');
+    box.textContent = '';
+    var plan = data.plan;
+    if (!plan.changes.length && !plan.unresolved.length){
+      box.className = 'empty'; box.textContent = 'Nothing to stagger.'; return;
+    }
+    box.className = '';
+    var ul = el('ul', 'plain');
+    plan.changes.forEach(function(c){
+      var li = el('li');
+      li.appendChild(el('div', '', jobs[c.job].name));
+      var code = el('code', '', c.old_spec + '  →  ' + c.new_spec);
+      li.appendChild(code);
+      var b = el('button', 'small', 'try it');
+      b.type = 'button';
+      b.style.marginLeft = '8px';
+      b.addEventListener('click', function(){ nudge[c.job] = c.to_minute - c.from_minute; refresh(false); });
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    plan.unresolved.forEach(function(u){
+      ul.appendChild(el('li', 'empty', jobs[u.job].name + ': ' + u.why));
+    });
+    box.appendChild(ul);
+  }
+
+  function refresh(keepJobs){
+    var info = compute();
+    drawChips(info); drawMap(); drawDetail();
+    if (!keepJobs) drawJobs();
+  }
+
+  document.getElementById('labels').textContent = data.label + '  ·  ' + DAYS + ' days from ' + data.start;
+  drawPlan();
+  refresh(false);
+})();
+</script>
+</body>
+</html>
